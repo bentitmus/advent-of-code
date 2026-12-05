@@ -1,0 +1,63 @@
+-- Import data
+CREATE TABLE IF NOT EXISTS import (
+  data TEXT NOT NULL
+);
+TRUNCATE TABLE import;
+\copy import FROM '2026/input/day02.txt';
+
+CREATE TABLE IF NOT EXISTS waypoints (
+  waypoint CHARACTER(1)
+);
+TRUNCATE TABLE waypoints;
+-- INSERT INTO waypoints (waypoint) VALUES ('r');
+INSERT INTO waypoints (waypoint)
+  SELECT string_to_table(data, NULL) FROM import;
+
+DROP TABLE import;
+
+-- Create numeric view modulo 6
+CREATE OR REPLACE FUNCTION waypoint_value(waypoint CHARACTER(1))
+  RETURNS INTEGER
+  LANGUAGE SQL
+  IMMUTABLE STRICT
+  RETURN CASE waypoint
+    WHEN 'r' THEN 0
+    WHEN 'o' THEN 1
+    WHEN 'y' THEN 2
+    WHEN 'g' THEN 3
+    WHEN 'b' THEN 4
+    ELSE 5
+  END;
+
+DROP MATERIALIZED VIEW IF EXISTS waypoint_values;
+CREATE MATERIALIZED VIEW waypoint_values AS
+  SELECT waypoint_value(waypoint) FROM waypoints;
+
+-- Difference calculating function (and aggregate)
+-- This should be the difference except for when the two numbers are the same
+-- where it should be 6
+CREATE OR REPLACE FUNCTION movement(start INTEGER, step INTEGER)
+  RETURNS INTEGER
+  LANGUAGE SQL
+  IMMUTABLE STRICT
+  RETURN COALESCE(NULLIF((step + 6 - start) % 6, 0), 6);
+
+CREATE OR REPLACE AGGREGATE movements (INTEGER) (
+  SFUNC = movement,
+  STYPE = INTEGER,
+  INITCOND = 0
+);
+
+-- Calculate the sum of the differences
+-- This sets up a window of each row with the preceding and then uses
+-- `movement` above to calculate the difference
+SELECT sum(movements) FROM (
+  SELECT movements(waypoint_value)
+  OVER (ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
+  FROM waypoint_values
+);
+
+-- To calculate part 2, just calculate the number of rows, subtract one,
+-- multiply by 6, and then add one
+SELECT (count(waypoint) - 1) * 6 + 1 FROM waypoints;
+

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-latest_year=2022
+latest_year=2026
 
 session=$(<session.txt)
 

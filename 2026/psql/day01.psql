@@ -1,0 +1,24 @@
+-- Table for all IDs
+CREATE TABLE IF NOT EXISTS ids (
+  id INTEGER NOT NULL
+);
+TRUNCATE TABLE ids;
+\copy ids FROM '2026/input/day01.txt';
+
+-- `int4mul` already exists, but isn't an aggregate function, so make it one so we can easily
+-- multiply rows
+CREATE OR REPLACE AGGREGATE multiply(INTEGER) (SFUNC = int4mul, STYPE = INTEGER, INITCOND = 1);
+
+SELECT multiply(id) FROM (
+  SELECT id, count(id) FROM ids
+  GROUP BY id
+  ORDER BY count DESC
+  LIMIT 3
+);
+SELECT multiply(id) FROM (
+  SELECT id, count(id) FROM ids
+  GROUP BY id
+  ORDER BY count ASC
+  LIMIT 3
+);
+
